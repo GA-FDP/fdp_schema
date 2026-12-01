@@ -29,5 +29,7 @@ VCS = "git"
 style = "pep440"
 versionfile_source = "fdp_schema/_version.py"
 versionfile_build = "fdp_schema/_version.py"
-tag_prefix = "release-"
+# staging-X.Y.Z builds; release-X.Y.Z only promotes those bytes, so versioneer
+# reads the staging tag (fdp-core spec 2026-09-15 section 3).
+tag_prefix = "staging-"
 parentdir_prefix = "fdp_schema-"
