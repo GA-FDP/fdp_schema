@@ -30,6 +30,7 @@ from .models import (
     Tokamak,
 )
 from .loader import load_tokamak
+from .mds_path import mds_tree_path
 
 
 def tokamak_json_schema() -> dict:
@@ -55,4 +56,5 @@ __all__ = [
     "Tokamak",
     "load_tokamak",
     "tokamak_json_schema",
+    "mds_tree_path",
 ]
