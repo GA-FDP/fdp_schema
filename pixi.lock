@@ -124,8 +124,8 @@ packages:
   timestamp: 1763918099466
 - pypi: ./
   name: fdp-schema
-  version: 0.1.0
-  sha256: a98625a0f453cf8e9551333e89655f0f66bde3016cd0eb605470fadf1d230105
+  version: 0.4.0+0.g5f38766.dirty
+  sha256: 2549a543fa995f1eaf2b9206ae4b1dc351167b23651fc7f616c73d3955365d22
   requires_dist:
   - pydantic>=2
   - pyyaml
