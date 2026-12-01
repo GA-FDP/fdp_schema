@@ -28,4 +28,5 @@ class TestJsonSchema:
         assert "PtDataIndexedLocator" in names
         assert "SqlLocator" in names
         assert "SqlSnapshotLocator" in names
+        assert "MdsipLocator" in names
         assert "AuthHint" in names

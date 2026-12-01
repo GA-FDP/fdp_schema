@@ -340,3 +340,42 @@ class TestSqlSnapshotLocator:
              "base_url": "https://x/y", "id_pattern": "d3drdb_*"},
         ])
         assert [l.kind for l in t.locators] == ["sql", "sql_snapshot"]
+
+
+class TestMdsipLocator:
+    def test_full(self):
+        from fdp_schema.models import MdsipLocator, AuthHint
+        m = MdsipLocator(
+            name="main",
+            url="fdp://fdp-d3d-origin.nationalresearchplatform.org:8443/mdsip",
+            auth=AuthHint(kind="bearer_token", env="BEARER_TOKEN"),
+        )
+        assert m.kind == "mdsip"
+        assert m.url.startswith("fdp://")
+        assert m.auth.env == "BEARER_TOKEN"
+
+    def test_url_is_required(self):
+        from fdp_schema.models import MdsipLocator
+        with pytest.raises(ValidationError):
+            MdsipLocator(name="main")
+
+    def test_dispatches_through_the_locator_union(self):
+        from pydantic import TypeAdapter
+        from fdp_schema.models import Locator, MdsipLocator
+        loc = TypeAdapter(Locator).validate_python({
+            "kind": "mdsip", "name": "main", "url": "fdp://h:8443/mdsip",
+        })
+        assert isinstance(loc, MdsipLocator)
+
+    def test_sits_beside_an_mds_tree_locator(self):
+        # A device may offer both: tree files over Pelican and an mdsip relay.
+        from fdp_schema.models import Tokamak, MdsipLocator, MdsTreeLocator
+        t = Tokamak(name="d3d", locators=[
+            {"kind": "mds_tree", "name": "main", "transport": "pelican",
+             "search_path": ["pelican://osg-htc.org:443/fdp-d3d/x/~t"]},
+            {"kind": "mdsip", "name": "main", "url": "fdp://h:8443/mdsip"},
+        ])
+        assert [type(l) for l in t.locators] == [MdsTreeLocator, MdsipLocator]
+
+    def test_exported(self):
+        from fdp_schema import MdsipLocator  # noqa: F401

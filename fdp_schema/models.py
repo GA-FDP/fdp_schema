@@ -98,6 +98,18 @@ class HttpCatalogLocator(BaseModel):
     auth: AuthHint | None = None
 
 
+class MdsipLocator(BaseModel):
+    """An MDSplus mdsip endpoint that evaluates TDI next to the data, as a
+    connection string MDSplus understands (e.g. `fdp://host:8443/mdsip`,
+    which MDSplus serves through the mdsip-fdp transport). Consumers prefer
+    it to reading tree files when it is present."""
+
+    kind: Literal["mdsip"] = "mdsip"
+    name: str
+    url: str
+    auth: AuthHint | None = None
+
+
 Locator = Annotated[
     Union[
         MdsTreeLocator,
@@ -106,6 +118,7 @@ Locator = Annotated[
         SqlSnapshotLocator,
         ZarrStoreLocator,
         HttpCatalogLocator,
+        MdsipLocator,
     ],
     Field(discriminator="kind"),
 ]
