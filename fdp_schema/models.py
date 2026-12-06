@@ -4,7 +4,7 @@
 """Pydantic models for the fdp_schema catalog format."""
 
 from typing import Annotated, Literal, Union
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class AuthHint(BaseModel):
@@ -110,6 +110,35 @@ class MdsipLocator(BaseModel):
     auth: AuthHint | None = None
 
 
+class CmfStoreLocator(BaseModel):
+    """A device's shared append-only CMF/DVC store and per-user share areas.
+    `store_path` and `users_path` are namespace paths; a user's area is
+    `<users_path>/<login>`. Writes go to the origin directly at `write_url`
+    (the namespace's HTTPS root on the origin), never through caches."""
+
+    kind: Literal["cmf_store"] = "cmf_store"
+    name: str
+    write_url: str
+    store_path: str = "/cmf/store"
+    users_path: str = "/users"
+    auth: AuthHint | None = None
+
+    @field_validator("write_url")
+    @classmethod
+    def _https_only(cls, v: str) -> str:
+        if not v.startswith("https://"):
+            raise ValueError("write_url must be an https:// URL on the origin")
+        return v.rstrip("/")
+
+    @field_validator("store_path", "users_path")
+    @classmethod
+    def _namespace_path(cls, v: str) -> str:
+        if not v.startswith("/") or v == "/" or v.endswith("/"):
+            raise ValueError("must be a namespace path like /cmf/store: "
+                             "a leading /, no trailing /")
+        return v
+
+
 Locator = Annotated[
     Union[
         MdsTreeLocator,
@@ -119,6 +148,7 @@ Locator = Annotated[
         ZarrStoreLocator,
         HttpCatalogLocator,
         MdsipLocator,
+        CmfStoreLocator,
     ],
     Field(discriminator="kind"),
 ]

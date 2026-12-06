@@ -26,6 +26,7 @@ from .models import (
     ZarrStoreLocator,
     HttpCatalogLocator,
     MdsipLocator,
+    CmfStoreLocator,
     Locator,
     Tokamak,
 )
@@ -52,6 +53,7 @@ __all__ = [
     "ZarrStoreLocator",
     "HttpCatalogLocator",
     "MdsipLocator",
+    "CmfStoreLocator",
     "Locator",
     "Tokamak",
     "load_tokamak",

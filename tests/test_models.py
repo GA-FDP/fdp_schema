@@ -379,3 +379,59 @@ class TestMdsipLocator:
 
     def test_exported(self):
         from fdp_schema import MdsipLocator  # noqa: F401
+
+
+class TestCmfStoreLocator:
+    URL = "https://fdp-d3d-origin.nationalresearchplatform.org:8443/fdp-d3d"
+
+    def test_defaults(self):
+        from fdp_schema.models import CmfStoreLocator
+        c = CmfStoreLocator(name="main", write_url=self.URL)
+        assert c.kind == "cmf_store"
+        assert c.store_path == "/cmf/store"
+        assert c.users_path == "/users"
+        assert c.auth is None
+
+    def test_write_url_is_required(self):
+        from fdp_schema.models import CmfStoreLocator
+        with pytest.raises(ValidationError):
+            CmfStoreLocator(name="main")
+
+    def test_write_url_must_be_https(self):
+        # Writes go to the origin directly; a pelican:// or http:// URL here
+        # would route them through caches or in clear text.
+        from fdp_schema.models import CmfStoreLocator
+        for bad in ("pelican://osg-htc.org:443/fdp-d3d", "http://h:8443/fdp-d3d"):
+            with pytest.raises(ValidationError):
+                CmfStoreLocator(name="main", write_url=bad)
+
+    def test_write_url_trailing_slash_is_dropped(self):
+        from fdp_schema.models import CmfStoreLocator
+        c = CmfStoreLocator(name="main", write_url=self.URL + "/")
+        assert c.write_url == self.URL
+
+    def test_paths_must_be_namespace_paths(self):
+        from fdp_schema.models import CmfStoreLocator
+        for field in ("store_path", "users_path"):
+            for bad in ("cmf/store", "/", "/cmf/store/"):
+                with pytest.raises(ValidationError):
+                    CmfStoreLocator(name="main", write_url=self.URL, **{field: bad})
+
+    def test_dispatches_through_the_locator_union(self):
+        from pydantic import TypeAdapter
+        from fdp_schema.models import Locator, CmfStoreLocator
+        loc = TypeAdapter(Locator).validate_python({
+            "kind": "cmf_store", "name": "main", "write_url": self.URL,
+        })
+        assert isinstance(loc, CmfStoreLocator)
+
+    def test_sits_beside_other_locators(self):
+        from fdp_schema.models import Tokamak, CmfStoreLocator, MdsipLocator
+        t = Tokamak(name="d3d", locators=[
+            {"kind": "mdsip", "name": "main", "url": "fdp://h:8443/mdsip"},
+            {"kind": "cmf_store", "name": "main", "write_url": self.URL},
+        ])
+        assert [type(l) for l in t.locators] == [MdsipLocator, CmfStoreLocator]
+
+    def test_exported(self):
+        from fdp_schema import CmfStoreLocator  # noqa: F401
