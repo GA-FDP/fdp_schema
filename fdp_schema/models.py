@@ -4,6 +4,7 @@
 """Pydantic models for the fdp_schema catalog format."""
 
 from typing import Annotated, Literal, Union
+from urllib.parse import urlsplit
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -126,16 +127,22 @@ class CmfStoreLocator(BaseModel):
     @field_validator("write_url")
     @classmethod
     def _https_only(cls, v: str) -> str:
-        if not v.startswith("https://"):
-            raise ValueError("write_url must be an https:// URL on the origin")
-        return v.rstrip("/")
+        v = v.rstrip("/")
+        u = urlsplit(v)
+        if u.scheme != "https" or not u.netloc or u.query or u.fragment:
+            raise ValueError("write_url must be an https:// URL on the origin, "
+                             "with a host and no query or fragment")
+        return v
 
     @field_validator("store_path", "users_path")
     @classmethod
     def _namespace_path(cls, v: str) -> str:
-        if not v.startswith("/") or v == "/" or v.endswith("/"):
+        if (not v.startswith("/") or v == "/" or v.endswith("/")
+                or "//" in v or any(c.isspace() for c in v)
+                or set(v.split("/")[1:]) & {".", ".."}):
             raise ValueError("must be a namespace path like /cmf/store: "
-                             "a leading /, no trailing /")
+                             "a leading /, no trailing /, not / itself, "
+                             "no empty, '.' or '..' segments, no whitespace")
         return v
 
 
