@@ -401,7 +401,9 @@ class TestCmfStoreLocator:
         # Writes go to the origin directly; a pelican:// or http:// URL here
         # would route them through caches or in clear text.
         from fdp_schema.models import CmfStoreLocator
-        for bad in ("pelican://osg-htc.org:443/fdp-d3d", "http://h:8443/fdp-d3d"):
+        for bad in ("pelican://osg-htc.org:443/fdp-d3d", "http://h:8443/fdp-d3d",
+                    "https://", "https:///", "https://h:8443/fdp-d3d?x=1",
+                    "https://h:8443/fdp-d3d#f"):
             with pytest.raises(ValidationError):
                 CmfStoreLocator(name="main", write_url=bad)
 
@@ -413,7 +415,9 @@ class TestCmfStoreLocator:
     def test_paths_must_be_namespace_paths(self):
         from fdp_schema.models import CmfStoreLocator
         for field in ("store_path", "users_path"):
-            for bad in ("cmf/store", "/", "/cmf/store/"):
+            for bad in ("cmf/store", "/", "/cmf/store/", "/cmf//store",
+                        "/cmf/../x", "/cmf/./store", "/cmf/store ",
+                        "/cmf/st ore", "/cmf/store\n"):
                 with pytest.raises(ValidationError):
                     CmfStoreLocator(name="main", write_url=self.URL, **{field: bad})
 
