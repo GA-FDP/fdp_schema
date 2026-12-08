@@ -55,6 +55,44 @@ class TestLoadTokamak:
         with pytest.raises(Exception):  # pydantic ValidationError
             load_tokamak(p)
 
+    def test_cmf_server_from_yaml_and_round_trip(self, tmp_path):
+        """A catalog naming a cmf-server loads, and dump -> yaml -> load is identity."""
+        import yaml
+        from fdp_schema import load_tokamak, CmfServerLocator
+        p = tmp_path / "x.yaml"
+        p.write_text(textwrap.dedent("""
+            schema_version: 1
+            name: x
+            locators:
+              - kind: cmf_server
+                name: main
+                url: http://awesome.sdsc.edu:8089/
+                device_client_id: fdp-cli
+        """))
+        t = load_tokamak(p)
+        (loc,) = t.locators
+        assert isinstance(loc, CmfServerLocator)
+        assert loc.url == "http://awesome.sdsc.edu:8089"
+        assert loc.device_client_id == "fdp-cli"
+        q = tmp_path / "y.yaml"
+        q.write_text(yaml.safe_dump(t.model_dump()))
+        assert load_tokamak(q) == t
+
+    def test_cmf_server_with_credentials_fails_to_load(self, tmp_path):
+        from fdp_schema import load_tokamak
+        from pydantic import ValidationError
+        p = tmp_path / "bad.yaml"
+        p.write_text(textwrap.dedent("""
+            schema_version: 1
+            name: x
+            locators:
+              - kind: cmf_server
+                name: main
+                url: http://u:secret@awesome.sdsc.edu:8089
+        """))
+        with pytest.raises(ValidationError):
+            load_tokamak(p)
+
     def test_round_trip(self, tmp_path):
         """model_dump() → yaml → load_tokamak() is identity."""
         import yaml

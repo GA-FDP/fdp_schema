@@ -30,4 +30,5 @@ class TestJsonSchema:
         assert "SqlSnapshotLocator" in names
         assert "MdsipLocator" in names
         assert "CmfStoreLocator" in names
+        assert "CmfServerLocator" in names
         assert "AuthHint" in names
