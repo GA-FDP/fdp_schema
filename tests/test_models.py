@@ -439,3 +439,83 @@ class TestCmfStoreLocator:
 
     def test_exported(self):
         from fdp_schema import CmfStoreLocator  # noqa: F401
+
+
+class TestCmfServerLocator:
+    URL = "http://awesome.sdsc.edu:8089"
+
+    def test_defaults(self):
+        from fdp_schema.models import CmfServerLocator
+        c = CmfServerLocator(name="main", url=self.URL)
+        assert c.kind == "cmf_server"
+        assert c.url == self.URL
+        assert c.device_client_id is None
+
+    def test_url_is_required(self):
+        from fdp_schema.models import CmfServerLocator
+        with pytest.raises(ValidationError):
+            CmfServerLocator(name="main")
+
+    def test_http_and_https_are_accepted(self):
+        # http is allowed on purpose: the SDSC server has no TLS yet. fdp, not the
+        # schema, refuses to send a password over plain http.
+        from fdp_schema.models import CmfServerLocator
+        for good in ("http://awesome.sdsc.edu:8089", "https://cmf.example.org",
+                     "https://example.org/cmf", "http://localhost:8080",
+                     "http://127.0.0.1:8080"):
+            assert CmfServerLocator(name="main", url=good).url == good
+
+    def test_trailing_slash_is_dropped(self):
+        from fdp_schema.models import CmfServerLocator
+        c = CmfServerLocator(name="main", url=self.URL + "/")
+        assert c.url == self.URL
+
+    def test_url_must_be_http_or_https_with_a_host(self):
+        from fdp_schema.models import CmfServerLocator
+        for bad in ("ftp://h/x", "pelican://osg-htc.org:443/fdp-d3d",
+                    "awesome.sdsc.edu:8089", "http://", "https:///cmf",
+                    "http://h:notaport", "http://h:8089?x=1", "http://h:8089#f",
+                    "http://h :8089", "http://h:8089/a b", ""):
+            with pytest.raises(ValidationError):
+                CmfServerLocator(name="main", url=bad)
+
+    def test_credentials_in_the_url_are_rejected(self):
+        # A catalog is shipped in a public package; a password in it would leak.
+        from fdp_schema.models import CmfServerLocator
+        for bad in ("http://user:pw@awesome.sdsc.edu:8089",
+                    "https://user@cmf.example.org",
+                    "https://:pw@cmf.example.org"):
+            with pytest.raises(ValidationError) as exc:
+                CmfServerLocator(name="main", url=bad)
+            assert "credentials" in str(exc.value)
+
+    def test_device_client_id(self):
+        from fdp_schema.models import CmfServerLocator
+        c = CmfServerLocator(name="main", url=self.URL, device_client_id="fdp-cli")
+        assert c.device_client_id == "fdp-cli"
+
+    def test_device_client_id_must_be_a_plain_token(self):
+        from fdp_schema.models import CmfServerLocator
+        for bad in ("", " ", "fdp cli", "fdp-cli\n"):
+            with pytest.raises(ValidationError):
+                CmfServerLocator(name="main", url=self.URL, device_client_id=bad)
+
+    def test_dispatches_through_the_locator_union(self):
+        from pydantic import TypeAdapter
+        from fdp_schema.models import Locator, CmfServerLocator
+        loc = TypeAdapter(Locator).validate_python({
+            "kind": "cmf_server", "name": "main", "url": self.URL,
+        })
+        assert isinstance(loc, CmfServerLocator)
+
+    def test_sits_beside_other_locators(self):
+        from fdp_schema.models import Tokamak, CmfServerLocator, CmfStoreLocator
+        t = Tokamak(name="d3d", locators=[
+            {"kind": "cmf_store", "name": "main",
+             "write_url": "https://fdp-d3d-origin.nationalresearchplatform.org:8443/fdp-d3d"},
+            {"kind": "cmf_server", "name": "main", "url": self.URL},
+        ])
+        assert [type(l) for l in t.locators] == [CmfStoreLocator, CmfServerLocator]
+
+    def test_exported(self):
+        from fdp_schema import CmfServerLocator  # noqa: F401

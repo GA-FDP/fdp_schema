@@ -146,6 +146,44 @@ class CmfStoreLocator(BaseModel):
         return v
 
 
+class CmfServerLocator(BaseModel):
+    """A device's CMF metadata server (cmf-server), where fdp push sends a repo's
+    CMF metadata and fdp pull fetches it. `url` is the server's base URL; http is
+    accepted, and clients decide what they will send over it. `device_client_id`
+    names a public OAuth client with the device-authorization grant, the one thing
+    the server's /api/v1/auth/config does not report. No auth field: the server's
+    auth mode, issuer and token URL come from /api/v1/auth/config."""
+
+    kind: Literal["cmf_server"] = "cmf_server"
+    name: str
+    url: str
+    device_client_id: str | None = None
+
+    @field_validator("url")
+    @classmethod
+    def _http_url(cls, v: str) -> str:
+        v = v.rstrip("/")
+        u = urlsplit(v)
+        if "@" in u.netloc:
+            raise ValueError("url must not carry credentials (user or password)")
+        try:
+            u.port
+        except ValueError:
+            raise ValueError("url has an invalid port") from None
+        if (u.scheme not in ("http", "https") or not u.hostname
+                or u.query or u.fragment or any(c.isspace() for c in v)):
+            raise ValueError("url must be an http:// or https:// URL with a host "
+                             "and no query, fragment or whitespace")
+        return v
+
+    @field_validator("device_client_id")
+    @classmethod
+    def _client_id(cls, v: str | None) -> str | None:
+        if v is not None and (not v or any(c.isspace() for c in v)):
+            raise ValueError("device_client_id must be a non-empty id without whitespace")
+        return v
+
+
 Locator = Annotated[
     Union[
         MdsTreeLocator,
@@ -156,6 +194,7 @@ Locator = Annotated[
         HttpCatalogLocator,
         MdsipLocator,
         CmfStoreLocator,
+        CmfServerLocator,
     ],
     Field(discriminator="kind"),
 ]
