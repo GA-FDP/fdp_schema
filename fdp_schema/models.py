@@ -4,7 +4,7 @@
 """Pydantic models for the fdp_schema catalog format."""
 
 from typing import Annotated, Literal, Union
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -167,14 +167,17 @@ class CmfServerLocator(BaseModel):
         if "@" in u.netloc:
             raise ValueError("url must not carry credentials (user or password)")
         try:
-            u.port
+            port = u.port
         except ValueError:
             raise ValueError("url has an invalid port") from None
-        if (u.scheme not in ("http", "https") or not u.hostname
-                or u.query or u.fragment or any(c.isspace() for c in v)):
+        if u.netloc.endswith(":") or port == 0:
+            raise ValueError("url has an invalid port")
+        scheme = u.scheme.lower()
+        if (scheme not in ("http", "https") or not u.hostname
+                or "?" in v or "#" in v or any(c.isspace() for c in v)):
             raise ValueError("url must be an http:// or https:// URL with a host "
                              "and no query, fragment or whitespace")
-        return v
+        return urlunsplit(u._replace(scheme=scheme))
 
     @field_validator("device_client_id")
     @classmethod

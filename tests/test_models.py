@@ -462,8 +462,13 @@ class TestCmfServerLocator:
         from fdp_schema.models import CmfServerLocator
         for good in ("http://awesome.sdsc.edu:8089", "https://cmf.example.org",
                      "https://example.org/cmf", "http://localhost:8080",
-                     "http://127.0.0.1:8080"):
+                     "http://127.0.0.1:8080", "http://[::1]:8080"):
             assert CmfServerLocator(name="main", url=good).url == good
+
+    def test_scheme_is_lowercased(self):
+        from fdp_schema.models import CmfServerLocator
+        assert CmfServerLocator(name="main", url="HTTP://h:8089").url == "http://h:8089"
+        assert CmfServerLocator(name="main", url="HTTPS://h:8089/").url == "https://h:8089"
 
     def test_trailing_slash_is_dropped(self):
         from fdp_schema.models import CmfServerLocator
@@ -475,7 +480,8 @@ class TestCmfServerLocator:
         for bad in ("ftp://h/x", "pelican://osg-htc.org:443/fdp-d3d",
                     "awesome.sdsc.edu:8089", "http://", "https:///cmf",
                     "http://h:notaport", "http://h:8089?x=1", "http://h:8089#f",
-                    "http://h :8089", "http://h:8089/a b", ""):
+                    "http://h :8089", "http://h:8089/a b", "",
+                    "http://h/?", "http://h/#", "http://h:", "http://h:0"):
             with pytest.raises(ValidationError):
                 CmfServerLocator(name="main", url=bad)
 
