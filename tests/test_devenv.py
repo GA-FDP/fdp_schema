@@ -131,6 +131,13 @@ class TestStoredToken(unittest.TestCase):
         self.addCleanup(path.chmod, 0o600)
         self.assertIsNone(devenv.stored_token("cmod", home=self.home))
 
+    def test_no_device_reads_only_the_legacy_file(self):
+        self._write("cache/cmod.token", _jwt(3600))
+        self.assertIsNone(devenv.stored_token(None, home=self.home))
+        legacy = _jwt(3600)
+        self._write("token", legacy)
+        self.assertEqual(devenv.stored_token(None, home=self.home), legacy)
+
     def test_path_like_device_names_read_nothing(self):
         self._write("token", _jwt(3600))
         for name in ("../x", "a/b", "a\\b", ".hidden"):
