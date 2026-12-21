@@ -84,19 +84,22 @@ def _read(path) -> "str | None":
     return tok or None
 
 
-def stored_token(device: str, home=None) -> "str | None":
+def stored_token(device: "str | None", home=None) -> "str | None":
     """The device's usable stored token, or None.
 
     The first unexpired of ``<home>/.fdp/cache/<device>.token`` (written by
     `fdp login`) and ``<home>/.fdp/token``. Never reads the environment.
+    With *device* None only ``<home>/.fdp/token`` is checked.
     *home* defaults to ``Path.home()``.
     """
-    if "/" in device or "\\" in device or device.startswith("."):
+    if device is not None and (
+            "/" in device or "\\" in device or device.startswith(".")):
         return None
     home = Path(home) if home is not None else Path.home()
-    cached = _read(home / ".fdp" / "cache" / f"{device}.token")
-    if cached and token_unexpired(cached):
-        return cached
+    if device is not None:
+        cached = _read(home / ".fdp" / "cache" / f"{device}.token")
+        if cached and token_unexpired(cached):
+            return cached
     legacy_path = home / ".fdp" / "token"
     legacy = _read(legacy_path)
     if legacy:
