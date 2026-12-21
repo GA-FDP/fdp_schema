@@ -28,7 +28,8 @@ MARGIN = 300
 
 def env_prefix(device: str) -> str:
     """``FDP_DEV_<DEV>_`` for a device name: every character outside
-    ``[A-Za-z0-9_]`` becomes ``_``, then the whole name is upper-cased."""
+    ``[A-Za-z0-9_]`` becomes ``_``, then the whole name is upper-cased.
+    Names differing only in such characters share a prefix."""
     return PREFIX + re.sub(r"[^A-Za-z0-9_]", "_", device).upper() + "_"
 
 
@@ -51,9 +52,11 @@ def decode_exp(token) -> "int | None":
     if not isinstance(claims, dict):
         return None
     exp = claims.get("exp")
+    if isinstance(exp, bool) or not isinstance(exp, (int, float)):
+        return None
     try:
-        return int(exp) if exp is not None else None
-    except (TypeError, ValueError):
+        return int(exp)
+    except (ValueError, OverflowError):
         return None
 
 
@@ -67,7 +70,8 @@ def expired_jwt(token, margin: int = MARGIN) -> bool:
     """True if *token* is a JWT that is expired or inside the margin.
 
     A token with no decodable exp returns False: it cannot be judged, so an
-    opaque token someone exported is still used as given.
+    opaque token someone exported is still used as given. (Deliberate:
+    `stored_token` rejects opaque tokens from ``~/.fdp/token``.)
     """
     return decode_exp(token) is not None and not token_unexpired(token, margin)
 
@@ -87,6 +91,8 @@ def stored_token(device: str, home=None) -> "str | None":
     `fdp login`) and ``<home>/.fdp/token``. Never reads the environment.
     *home* defaults to ``Path.home()``.
     """
+    if "/" in device or "\\" in device or device.startswith("."):
+        return None
     home = Path(home) if home is not None else Path.home()
     cached = _read(home / ".fdp" / "cache" / f"{device}.token")
     if cached and token_unexpired(cached):
